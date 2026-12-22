@@ -185,6 +185,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   </div>
   <p class="status" id="status">Chargement de tes tâches…</p>
   <div class="foot" id="teambox" hidden><button class="btn" id="teamcopy">Copier le code d'équipe</button></div>
+  <div class="foot" id="logoutbox" hidden><button class="btn" id="logout">Se déconnecter / changer de code</button></div>
 </main>
 <button class="fab" id="fab" aria-label="Ajouter">+</button>
 <dialog id="mdlg"><div class="menu">
@@ -921,6 +922,10 @@ function askTeam(){return new Promise(res=>{
     done(raw.length===16?{code:c.slice(0,14),upload:false,emp:raw.slice(12)}:{code:c,upload:false})};
   $('tdlg').showModal();
 })}
+$('logout').onclick=()=>{const b=$('logout');
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toucher encore pour confirmer la déconnexion';setTimeout(()=>{delete b.dataset.sure;b.textContent='Se déconnecter / changer de code'},5000);return}
+  try{for(const k of['taches-team','taches-role','taches-pcode','taches-who'])localStorage.removeItem(k)}catch(e){}
+  location.reload()};
 $('teamcopy').onclick=async()=>{try{await navigator.clipboard.writeText(getTeam());toast('Code copié : '+getTeam())}catch(e){toast('Code d\'équipe : '+getTeam())}};
 
 (async()=>{
@@ -931,7 +936,7 @@ $('teamcopy').onclick=async()=>{try{await navigator.clipboard.writeText(getTeam(
       if(team){
         db=await fbDb(team);
         if(upload){const w=[];for(const[c,m]of[['tasks',tasks],['routines',routines],['jobs',jobs]])for(const x of Object.values(m))w.push(db.doc(c+'/'+x.id).set(x));if(settings.people)settings={...settings,people:settings.people.map(x=>x.id==='moi'||x.code?x:{...x,code:pcodeNew()})};w.push(db.doc('settings/main').set(settings));await Promise.all(w).catch(console.error)}
-        $('teambox').hidden=false;$('teamcopy').textContent="Accès administrateur · code d'équipe : "+team+" (copier)";
+        $('teambox').hidden=false;$('logoutbox').hidden=false;$('teamcopy').textContent="Accès administrateur · code d'équipe : "+team+" (copier)";
       }
     }else db=await window.claude?.use?.('db');
     if(!db){clearTimeout(fallback);$('status').textContent=AND?'Tes tâches sont enregistrées sur ce téléphone. Les sonneries sont programmées automatiquement.':'Enregistrement sur cet appareil uniquement (sauvegarde en ligne indisponible).';return}
