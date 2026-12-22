@@ -530,7 +530,8 @@ function renderWeek(){
   }).join('');
   const p=capT?Math.round(tot/capT*100):0;
   $('barfill').style.width=Math.min(100,p)+'%';$('barfill').classList.toggle('over',tot>capT);$('pct').textContent=p+' %';
-  $('count').textContent=`Charge de la semaine ${fmt(tot)} sur ${fmt(capT)}`+(overN?` · ${overN} jour${overN>1?'s':''} en surcharge`:'');
+  const H=weekHours(mon),st=supTotal();
+  $('count').textContent=`Charge de la semaine ${fmt(tot)} sur ${fmt(capT)}`+(overN?` · ${overN} jour${overN>1?'s':''} en surcharge`:'')+` · faites ${fmt(H.w)}`+(H.sup?` dont ${fmt(H.sup)} sup.`:'')+(st?` · compteur heures sup. ${fmt(st)}`:'');
   syncSoon();
 }
 $('wk').addEventListener('click',e=>{
@@ -558,6 +559,11 @@ $('pdel').onclick=()=>{const P=people().find(x=>x.id===pedit);if(!P||P.id==='moi
   if(Object.values(tasks).some(x=>x.who===P.id)||Object.values(jobs).some(x=>x.who===P.id)||Object.values(routines).some(x=>x.who===P.id)){toast(`${P.name} a encore des tâches ou des clients : supprime-les d'abord`);return}
   save('settings',{...settings,people:people().filter(x=>x.id!==P.id)});me='moi';$('pdlg').close();render()};
 $('secm').addEventListener('change',()=>{const v=$('secm').value.trim();save('settings',{...settings,secretary:v})});
+// ---- Heures supplémentaires : au-delà de 35 h faites dans la semaine (compteur séparé)
+const BASE=()=>settings.base||2100;
+function workedByWeek(){const W={};for(const j of Object.values(jobs).filter(mine))for(const[d,m]of Object.entries(j.done||{})){const k=monOf(d);W[k]=(W[k]||0)+m}return W}
+function weekHours(mon){const w=workedByWeek()[mon]||0;return{w,normal:Math.min(w,BASE()),sup:Math.max(0,w-BASE())}}
+const supTotal=()=>Object.values(workedByWeek()).reduce((a,w)=>a+Math.max(0,w-BASE()),0);
 function recapText(){
   const P=person(),mon=monOf(cur),days=[...Array(7)].map((_,i)=>shift(mon,i)),o={day:'numeric',month:'long'};
   const L=[`Récap des heures : ${P.name}`,`Semaine du ${parse(mon).toLocaleDateString('fr-FR',o)} au ${parse(days[6]).toLocaleDateString('fr-FR',{...o,year:'numeric'})}`,''];
@@ -570,7 +576,8 @@ function recapText(){
     for(const j of rows)L.push(`  • ${j.client}${j.what?' ('+j.what+')':''} : ${(j.done||{})[d]?fmt(j.done[d]):'0 h'}${(j.notes||{})[d]?' · '+j.notes[d]:''}${j.closed&&j.closedOn===d?' · chantier terminé':''}`);
   }
   if(L.length===3)L.push('Aucune heure notée cette semaine.');
-  L.push('',`Total de la semaine : ${fmt(tot)}`);
+  const H=weekHours(mon);
+  L.push('',`Total de la semaine : ${fmt(tot)}`,`Heures normales : ${fmt(H.normal)} (base ${fmt(BASE())})`,`Heures supplémentaires : ${fmt(H.sup)}`,`Compteur d'heures supplémentaires : ${fmt(supTotal())}`);
   return{text:L.join('\n'),subject:`Récap des heures ${P.name} : semaine du ${parse(mon).toLocaleDateString('fr-FR',o)}`};
 }
 $('recapbtn').onclick=()=>{
