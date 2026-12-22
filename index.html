@@ -86,7 +86,7 @@ li.task.rem{border-inline-start-color:var(--acc)}
 li.task.job{border-inline-start-color:var(--acc);border-inline-start-width:8px}
 .late{color:var(--hi);font-weight:600}
 .wt li.jb span:first-child{font-weight:600}
-body.emp #mjob,body.emp #mcodial,body.emp #who,body.emp .cap,body.emp #carry,body.emp #du,body.emp #rf,body.emp #rdays,body.emp [data-mv],body.emp [data-a=jskip],body.emp [data-jskip],body.emp .adm,body.emp #teambox{display:none!important}
+body.emp #who,body.emp .cap,body.emp #carry,body.emp #du,body.emp #rf,body.emp #rdays,body.emp [data-mv],body.emp [data-a=jskip],body.emp [data-jskip],body.emp .adm,body.emp #teambox{display:none!important}
 .log{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .hist{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
 .jrow{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 4px 6px 8px}
@@ -107,6 +107,10 @@ main{padding-bottom:110px}
 .tp .wh{min-height:28px}.tp .bar{margin:2px 0}
 .tp small{color:var(--mute);font-size:13px}
 body.team .cap,body.team #jsum,body.team #recapbtn{display:none!important}
+body.emp #jdlg.newjob .adm{display:revert!important}
+body.emp #jdlg .adm2{display:none!important}
+.capd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;flex:1 0 100%}
+.capd label{display:grid;gap:2px;font-size:13px;color:var(--mute);text-align:center}.capd input{text-align:center;padding:8px 4px}
 .empty{padding:28px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
 .status{font-size:13px;color:var(--mute);margin-top:18px}
@@ -170,8 +174,8 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <div class="load" id="dload"><span id="dloadt"></span><div class="bar"><i id="dloadb"></i></div></div>
   <div id="lists"></div>
   <section id="week" hidden>
-    <div class="cap"><label for="capi" id="capl">Capacité par jour</label><input id="capi" type="text" inputmode="decimal"> h
-      <label class="chk"><input type="checkbox" id="wkend"> Travaille le week-end</label>
+    <div class="cap"><b id="capl" style="flex:1 0 100%">Heures de travail par jour</b>
+      <div class="capd" id="capd"></div>
       <button class="btn" type="button" id="pedit" style="min-height:40px">Renommer</button>
       <label class="fld" style="flex:1 1 220px">Email de la secrétaire (pour les récaps)<input id="secm" type="email" inputmode="email" placeholder="secretariat@exemple.fr"></label></div>
     <div class="jobs-sum" id="jsum"></div>
@@ -263,7 +267,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <label class="fld">Nom du client<input id="jc" required placeholder="Par ex. Boulangerie Martin"></label>
   <label class="fld">Objet (facultatif)<input id="jo" placeholder="Par ex. Refonte du site"></label>
   <label class="fld">Infos client (adresse, téléphone, consignes…)<textarea id="ji" rows="3"></textarea></label>
-  <label class="fld adm">Planning de<select id="jw"></select></label>
+  <label class="fld adm adm2">Planning de<select id="jw"></select></label>
   <div class="row">
     <label class="fld">Heures vendues<input id="js" type="text" inputmode="decimal" required></label>
     <label class="fld">À partir du<input id="jd" type="date" required></label>
@@ -283,9 +287,9 @@ dialog h3{margin:0 0 4px;font-size:22px}
     </div>
     <label class="fld">Détail de la commande (une ligne par article)<textarea id="ol" rows="5"></textarea></label>
   </div>
-  <label class="chk adm" style="color:var(--ink)"><input type="checkbox" id="jord"> Matériel commandé</label>
+  <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jord"> Matériel commandé</label>
   <div id="jorder"></div>
-  <label class="chk adm" style="color:var(--ink)"><input type="checkbox" id="jx"> Chantier terminé (ne plus planifier les heures restantes)</label>
+  <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jx"> Chantier terminé (ne plus planifier les heures restantes)</label>
   <p class="sub" id="jinfo" style="margin:0;font-size:14px"></p>
   <div class="log" id="jlog">
     <b>Noter les heures passées</b>
@@ -298,7 +302,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   </div>
   <p class="sub adm" style="margin:0;font-size:13px">Les heures sont placées automatiquement sur ta capacité libre, jour après jour. Les heures non cochées sont reportées toutes seules au jour suivant.</p>
   <div class="row">
-    <button class="btn adm" type="button" id="jdel">Supprimer</button>
+    <button class="btn adm adm2" type="button" id="jdel">Supprimer</button>
     <button class="btn" type="button" id="jcancel">Fermer</button>
     <button class="btn solid adm" type="submit">Enregistrer</button>
   </div>
@@ -351,7 +355,8 @@ const pcodeNew=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRando
 const people=()=>settings.people&&settings.people.length?settings.people:[{id:'moi',name:'Moi',cap:settings.cap||480,weekend:!!settings.weekend}];
 const person=()=>people().find(x=>x.id===me)||people()[0];
 const mine=x=>(x.who||'moi')===person().id;
-const capOf=d=>{const P=person(),w=parse(d).getDay();return(!P.weekend&&(w===0||w===6))?0:P.cap};
+const capsOf=P=>P.caps||{1:P.cap||480,2:P.cap||480,3:P.cap||480,4:P.cap||480,5:240,6:P.weekend?(P.cap||480):0,0:P.weekend?(P.cap||480):0};
+const capOf=d=>{const c=capsOf(person())[parse(d).getDay()];return +c||0};
 function savePerson(P){const L=people().map(x=>x.id===P.id?P:x);if(!L.some(x=>x.id===P.id))L.push(P);save('settings',{...settings,people:L})}
 function renderWho(){const L=people();$('who').innerHTML=(L.length>1&&role!=='emp'?`<option value="*"${me==='*'?' selected':''}>Planning : toute l'équipe</option>`:'')+L.map(x=>`<option value="${esc(x.id)}"${me!=='*'&&x.id===person().id?' selected':''}>Planning : ${esc(x.name)}</option>`).join('')+'<option value="+">+ Ajouter une personne…</option>'}
 const fixedOf=d=>dayItems(d).filter(x=>!x.reminder).reduce((a,x)=>a+(+x.dur||0),0);
@@ -507,7 +512,8 @@ function renderWeek(){
   $('date').textContent=`Du ${parse(mon).toLocaleDateString('fr-FR',o)} au ${parse(days[6]).toLocaleDateString('fr-FR',o)}`;
   $('pick').value=cur;
   if(document.activeElement!==$('secm'))$('secm').value=settings.secretary||'';
-  if(document.activeElement!==$('capi'))$('capi').value=person().cap/60;$('wkend').checked=!!person().weekend;$('capl').textContent='Capacité par jour de '+person().name;
+  if(!$('capd').contains(document.activeElement)){const C=capsOf(person());$('capd').innerHTML=WD.map(([n,l])=>`<label>${l}<input data-cd="${n}" inputmode="decimal" value="${String((+C[n]||0)/60).replace('.',',')}"></label>`).join('')}
+  $('capl').textContent='Heures de travail par jour de '+person().name;
   let tot=0,capT=0,overN=0;
   const act=Object.values(jobs).filter(j=>mine(j)&&(JEND[j.id]||{}).rest>0).sort((a,b)=>((JEND[a.id].end||'')<(JEND[b.id].end||'')?-1:1));
   $('jsum').innerHTML=act.length?`<h2 style="margin:0">Clients en cours (${act.length})</h2>`+act.map(j=>`<div class="js" data-jid="${esc(j.id)}"><b>${esc(j.client)}</b>${j.what?' · '+esc(j.what):''}<div class="meta">${jobMeta(j).map(m=>`<span>${m}</span>`).join('')}</div><div class="bar"><i style="width:${Math.min(100,doneOf(j)/j.sold*100)}%"></i></div></div>`).join(''):'';
@@ -533,8 +539,8 @@ $('wk').addEventListener('click',e=>{
   const b=e.target.closest('[data-mv]');if(!b)return;const x=tasks[b.dataset.id];if(!x)return;
   const nd=shift(x.date,+b.dataset.mv);save('tasks',{...x,date:nd});toast(`« ${x.title} » déplacée au ${short(nd)}`,()=>save('tasks',x));
 });
-$('capi').addEventListener('change',()=>{const h=parseFloat(String($('capi').value).replace(',','.'));if(h>0&&h<=16)savePerson({...person(),cap:Math.round(h*60)})});
-$('wkend').addEventListener('change',()=>savePerson({...person(),weekend:$('wkend').checked}));
+$('capd').addEventListener('change',e=>{const i=e.target.closest('[data-cd]');if(!i)return;const v=String(i.value).trim().replace(',','.'),h=v===''?0:parseFloat(v);
+  if(!(h>=0&&h<=16)){toast('Heures invalides');return}const P=person();savePerson({...P,caps:{...capsOf(P),[i.dataset.cd]:Math.round(h*60)}});toast(`Planning recalculé avec ${String(h).replace('.',',')} h le ${WD.find(w=>w[0]==i.dataset.cd)[1].toLowerCase()}`)});
 $('vday').onclick=()=>{if(me==='*')me=people()[0].id;view='day';render()};$('vweek').onclick=()=>{view='week';render()};
 
 let pedit=null;
@@ -674,9 +680,9 @@ function guessOrder(L){
 $('jimpb').onclick=()=>$('jimp').click();
 $('jimp').onchange=()=>{const f=$('jimp').files[0];if(f)importPdf(f)};
 // Glisser-déposer une fiche Codial (PDF) sur la page, pratique sur ordinateur
-addEventListener('dragover',e=>{if(role!=='emp'&&[...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')){e.preventDefault();document.body.style.outline='4px dashed var(--acc)'}});
+addEventListener('dragover',e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')){e.preventDefault();document.body.style.outline='4px dashed var(--acc)'}});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.style.outline=''});
-addEventListener('drop',e=>{document.body.style.outline='';const f=[...(e.dataTransfer?.files||[])].find(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));if(!f||role==='emp')return;e.preventDefault();
+addEventListener('drop',e=>{document.body.style.outline='';const f=[...(e.dataTransfer?.files||[])].find(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));if(!f)return;e.preventDefault();
   if(!$('jdlg').open)openJob(null);importPdf(f)});
 async function importPdf(f){
   $('jimpst').textContent='Lecture de la commande…';
@@ -703,7 +709,7 @@ function openJob(id){
   $('jw').innerHTML=people().map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('jw').value=j?.who||person().id;
   $('ji').value=j?.info||'';$('jx').checked=!!j?.closed;
   const O=j?.order||{};$('jord').checked=!!O.ordered;$('on').value=O.nom||'';$('ot').value=O.tel||'';$('oa').value=O.adr||'';$('or').value=O.ref||'';$('ol').value=(O.lines||[]).map(l=>l.t).join('\n');$('jimpst').textContent='';
-  $('jorder').innerHTML=j&&O.lines&&O.lines.length?`<div class="log"><b>Commande${O.ref?' n° '+esc(O.ref):''} : ${O.lines.filter(l=>l.done).length}/${O.lines.length} cochées</b>${orderHTML(j,true)}</div>`:'';for(const i of['jc','jo','ji','js','jd','je'])$(i).readOnly=emp;
+  $('jorder').innerHTML=j&&O.lines&&O.lines.length?`<div class="log"><b>Commande${O.ref?' n° '+esc(O.ref):''} : ${O.lines.filter(l=>l.done).length}/${O.lines.length} cochées</b>${orderHTML(j,true)}</div>`:'';const ro=emp&&!!j;for(const i of['jc','jo','ji','js','jd','je','on','ot','oa','or','ol'])$(i).readOnly=ro;$('jdlg').classList.toggle('newjob',emp&&!j);
   if(emp)$('jh').textContent=j?.client||'Client';
   $('jlog').hidden=!j;$('lgd').value=cur;$('lgh').value=j&&j.done&&j.done[cur]?j.done[cur]/60:'';
   $('jhist').innerHTML=j?[...new Set([...Object.keys(j.done||{}),...Object.keys(j.notes||{})])].sort().reverse().slice(0,20).map(d=>`<div>${esc(short(d))} : ${(j.done||{})[d]?fmt(j.done[d]):'—'}${(j.notes||{})[d]?' · '+esc(j.notes[d]):''}</div>`).join(''):'';
@@ -712,7 +718,7 @@ function openJob(id){
   $('jdlg').showModal();
 }
 const openAdd=()=>{$('ah').textContent=role==='emp'?'Nouvelle note':'Nouvelle tâche';if(!$('d').dataset.touched)$('d').value=cur;$('adlg').showModal();setTimeout(()=>$('t').focus(),50)};
-$('fab').onclick=()=>role==='emp'?openAdd():$('mdlg').showModal();
+$('fab').onclick=()=>{$('mtask').textContent=role==='emp'?'Une note ou un rappel':'Une tâche';$('mdlg').showModal()};
 $('mtask').onclick=()=>{$('mdlg').close();openAdd()};
 $('mjob').onclick=()=>{$('mdlg').close();openJob(null)};
 $('mcodial').onclick=()=>{$('mdlg').close();openJob(null);$('jimp').click()};
@@ -726,7 +732,7 @@ $('lgsave').onclick=()=>{const j=jobs[jedit];if(!j)return;const d=$('lgd').value
   const dn={...(j.done||{})};if(h>0)dn[d]=Math.round(h*60);else delete dn[d];
   save('jobs',{...j,done:dn});$('jdlg').close();toast(h>0?`${fmt(dn[d])} notées pour ${j.client} le ${short(d)}`:`Heures du ${short(d)} effacées`,()=>save('jobs',j))};
 $('jf').addEventListener('submit',e=>{
-  e.preventDefault();if(role==='emp')return $('jdlg').close();
+  e.preventDefault();if(role==='emp'&&jedit)return $('jdlg').close();
   const h=parseFloat(String($('js').value).replace(',','.')),c=$('jc').value.trim();if(!c||!(h>0))return;
   const old=jedit?jobs[jedit]:null;
   const j={...(old||{id:uid(),created:Date.now(),done:{},skip:{}}),client:c,what:$('jo').value.trim(),sold:Math.round(h*60),start:$('jd').value||cur,due:$('je').value||'',info:$('ji').value.trim(),order:readOrder(old?.order),closed:$('jx').checked,closedOn:$('jx').checked?(old?.closedOn||cur):'',who:$('jw').value||old?.who||person().id};
