@@ -290,6 +290,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   </div>
   <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jord"> Matériel commandé</label>
   <div id="jorder"></div>
+  <label class="chk adm" id="jpastl" style="color:var(--ink)" hidden><input type="checkbox" id="jpast"> Date passée : enregistrer ces heures comme déjà faites sur les jours écoulés</label>
   <label class="chk adm" style="color:var(--ink)"><input type="checkbox" id="jpin"> Placer toutes les heures sur le jour de début (même si la journée dépasse)</label>
   <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jx"> Chantier terminé (ne plus planifier les heures restantes)</label>
   <p class="sub" id="jinfo" style="margin:0;font-size:14px"></p>
@@ -756,14 +757,23 @@ async function importPdf(f){
   $('jimp').value='';
 };
 function skipJob(id,d){const j=jobs[id];if(!j)return;const sk={...(j.skip||{})};sk[d]=true;save('jobs',{...j,skip:sk});toast(`Heures de ${j.client} reportées après le ${short(d)}`,()=>save('jobs',j))}
-let jedit=null;
+// Chantier commencé avant aujourd'hui : heures réparties sur les jours passés et notées comme faites
+function syncPast(){$('jpastl').hidden=!($('jd').value&&$('jd').value<ymd(new Date()))}
+$('jd').addEventListener('input',syncPast);$('jd').addEventListener('change',syncPast);
+function fillPast(j){
+  const t=ymd(new Date()),dn={...(j.done||{})};let rest=j.sold-Object.values(dn).reduce((a,b)=>a+b,0),d=j.start;
+  const usedPast=x=>fixedOf(x)+Object.values(jobs).filter(o=>o.id!==j.id&&mine(o)).reduce((a,o)=>a+((o.done||{})[x]||0),0);
+  if(j.pin){if(rest>0)dn[d]=(dn[d]||0)+rest;rest=0}
+  for(let n=0;rest>0&&d<t&&n<400;n++,d=shift(d,1)){const f=capOf(d)-usedPast(d)-(dn[d]||0);if(f>0){const a=Math.min(f,rest);dn[d]=(dn[d]||0)+a;rest-=a}}
+  j.done=dn;
+}
 function openJob(id){
   importedRaw='';
   const j=id?jobs[id]:null;jedit=id||null;
   $('jh').textContent=j?'Modifier le client':'Nouveau client';
   const emp=role==='emp';
   $('jw').innerHTML=people().map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('jw').value=j?.who||person().id;
-  $('ji').value=j?.info||'';$('jx').checked=!!j?.closed;$('jpin').checked=!!j?.pin;
+  $('ji').value=j?.info||'';$('jx').checked=!!j?.closed;$('jpin').checked=!!j?.pin;$('jpast').checked=false;syncPast();
   const O=j?.order||{};$('jord').checked=!!O.ordered;$('on').value=O.nom||'';$('ot').value=O.tel||'';$('oa').value=O.adr||'';$('or').value=O.ref||'';$('ol').value=(O.lines||[]).map(l=>l.t).join('\n');$('jimpst').textContent='';
   $('jorder').innerHTML=j&&O.lines&&O.lines.length?`<div class="log"><b>Commande${O.ref?' n° '+esc(O.ref):''} : ${O.lines.filter(l=>l.done).length}/${O.lines.length} cochées</b>${orderHTML(j,true)}</div>`:'';const ro=emp&&!!j;for(const i of['jc','jo','ji','js','jd','je','on','ot','oa','or','ol'])$(i).readOnly=ro;$('jdlg').classList.toggle('newjob',emp&&!j);
   if(emp)$('jh').textContent=j?.client||'Client';
@@ -792,6 +802,7 @@ $('jf').addEventListener('submit',e=>{
   const h=parseFloat(String($('js').value).replace(',','.')),c=$('jc').value.trim();if(!c||!(h>0))return;
   const old=jedit?jobs[jedit]:null;
   const j={...(old||{id:uid(),created:Date.now(),done:{},skip:{}}),client:c,what:$('jo').value.trim(),sold:Math.round(h*60),start:$('jd').value||cur,due:$('je').value||'',info:$('ji').value.trim(),order:readOrder(old?.order),pin:$('jpin').checked,closed:$('jx').checked,closedOn:$('jx').checked?(old?.closedOn||cur):'',who:$('jw').value||old?.who||person().id};
+  if($('jpast').checked&&j.start<ymd(new Date()))fillPast(j);
   save('jobs',j);$('jdlg').close();
   const e2=JEND[j.id]||{};toast(e2.end?`${c} : ${fmt(j.sold-doneOf(j))} planifiées, fin prévue ${short(e2.end)}`:`${c} enregistré`);
 });
