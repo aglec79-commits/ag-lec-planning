@@ -179,7 +179,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
       <button class="btn" type="button" id="pedit" style="min-height:40px">Renommer</button>
       <label class="fld" style="flex:1 1 220px">Email de la secrétaire (pour les récaps)<input id="secm" type="email" inputmode="email" placeholder="secretariat@exemple.fr"></label></div>
     <div class="jobs-sum" id="jsum"></div>
-    <button class="btn acc" id="recapbtn" style="width:100%;margin-bottom:12px">Récap des heures de la semaine</button>
+    <button class="btn acc" id="recapbtn" style="width:100%;margin-bottom:12px">Envoyer les heures de la semaine</button>
     <div class="wk" id="wk"></div>
   </section>
   <div class="foot">
@@ -232,7 +232,8 @@ dialog h3{margin:0 0 4px;font-size:22px}
   <pre id="rtxt" style="white-space:pre-wrap;font:15px/1.5 inherit;margin:0;max-height:55vh;overflow:auto;background:var(--plane);padding:12px;border-radius:10px"></pre>
   <p class="sub" id="rto" style="margin:0;font-size:14px"></p>
   <div class="row">
-    <a class="btn solid" id="rmail" href="#" style="display:inline-grid;place-items:center;text-decoration:none">Envoyer à la secrétaire</a>
+    <button class="btn acc" type="button" id="rpdf" style="flex:1 1 100%;min-height:52px;font-size:17px;font-weight:600">Envoyer les heures (PDF)</button>
+    <a class="btn" id="rmail" href="#" style="display:inline-grid;place-items:center;text-decoration:none">Envoyer en texte</a>
     <button class="btn" type="button" id="rshare">Partager…</button>
     <button class="btn" type="button" id="rcopy">Copier</button>
     <button class="btn" type="button" id="rclose">Fermer</button>
@@ -289,6 +290,7 @@ dialog h3{margin:0 0 4px;font-size:22px}
   </div>
   <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jord"> Matériel commandé</label>
   <div id="jorder"></div>
+  <label class="chk adm" style="color:var(--ink)"><input type="checkbox" id="jpin"> Placer toutes les heures sur le jour de début (même si la journée dépasse)</label>
   <label class="chk adm adm2" style="color:var(--ink)"><input type="checkbox" id="jx"> Chantier terminé (ne plus planifier les heures restantes)</label>
   <p class="sub" id="jinfo" style="margin:0;font-size:14px"></p>
   <div class="log" id="jlog">
@@ -369,10 +371,13 @@ function plan(){
   const t=ymd(new Date()),P={},E={},fx={};
   const fixed=d=>fx[d]??(fx[d]=fixedOf(d));
   const used=d=>fixed(d)+(P[d]||[]).reduce((a,b)=>a+b.min,0);
-  const list=Object.values(jobs).filter(mine).sort((a,b)=>(a.start<b.start?-1:a.start>b.start?1:0)||((a.created||0)-(b.created||0)));
+  const list=Object.values(jobs).filter(mine).sort((a,b)=>((b.pin?1:0)-(a.pin?1:0))||(a.start<b.start?-1:a.start>b.start?1:0)||((a.created||0)-(b.created||0)));
   for(const j of list)for(const[d,m]of Object.entries(j.done||{}))if(m>0)(P[d]=P[d]||[]).push({j,min:m,done:true});
   for(const j of list){
     let rest=j.closed?0:j.sold-doneOf(j),d=j.start>t?j.start:t,n=0,last='',first='';
+    if(j.pin&&rest>0){ // jour imposé : tout le reste sur le jour de début (ou le prochain jour libre de report)
+      while(n++<60&&((j.skip||{})[d]||(d===t&&(j.done||{})[t]>0)||(capOf(d)===0&&d!==j.start)))d=shift(d,1);
+      (P[d]=P[d]||[]).push({j,min:rest,done:false});last=first=d;rest=0}
     while(rest>0&&n++<400){
       const cp=capOf(d);
       if(cp>0&&!(j.skip||{})[d]&&!(d===t&&(j.done||{})[t]>0)){
@@ -386,7 +391,7 @@ function plan(){
   PLAN=P;JEND=E;
 }
 const jobMeta=(j)=>{const e=JEND[j.id]||{},late=j.due&&e.end&&e.end>j.due;
-  return [`${fmt(doneOf(j))} faites / ${fmt(j.sold)} vendues`,e.rest>0?`reste ${fmt(e.rest)}`:(j.closed?`<b>chantier terminé</b>${e.unused?' · '+fmt(e.unused)+' non utilisées':''}`:'terminé'),e.rest>0&&e.end?`<span class="${late?'late':''}">fin prévue ${esc(short(e.end))}</span>`:'',j.due?`<span class="${late?'late':''}">échéance ${esc(short(j.due))}${late?' dépassée':''}</span>`:'',e.left>0?'<span class="late">pas assez de place</span>':''].filter(Boolean)};
+  return [j.pin&&e.rest>0?'jour imposé':'',`${fmt(doneOf(j))} faites / ${fmt(j.sold)} vendues`,e.rest>0?`reste ${fmt(e.rest)}`:(j.closed?`<b>chantier terminé</b>${e.unused?' · '+fmt(e.unused)+' non utilisées':''}`:'terminé'),e.rest>0&&e.end?`<span class="${late?'late':''}">fin prévue ${esc(short(e.end))}</span>`:'',j.due?`<span class="${late?'late':''}">échéance ${esc(short(j.due))}${late?' dépassée':''}</span>`:'',e.left>0?'<span class="late">pas assez de place</span>':''].filter(Boolean)};
 const short=s=>parse(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
 
 function dayItems(d){
@@ -581,6 +586,7 @@ function recapText(){
   return{text:L.join('\n'),subject:`Récap des heures ${P.name} : semaine du ${parse(mon).toLocaleDateString('fr-FR',o)}`};
 }
 $('recapbtn').onclick=()=>{
+  $('rpdf').textContent='Envoyer les heures (PDF)';
   const r=recapText(),to=settings.secretary||'';
   $('rh').textContent='Récap des heures : '+person().name;$('rtxt').textContent=r.text;
   $('rmail').href=`mailto:${to.replace(/[^\w.@+-]/g,'')}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.text)}`;
@@ -589,6 +595,49 @@ $('recapbtn').onclick=()=>{
   $('rdlg').showModal();
 };
 $('rclose').onclick=()=>$('rdlg').close();
+// ---- Récap en PDF : tableau jours × clients
+function weekTable(){
+  const P=person(),mon=monOf(cur),days=[...Array(7)].map((_,i)=>shift(mon,i));
+  const J=Object.values(jobs).filter(j=>mine(j)&&days.some(d=>(j.done||{})[d]));
+  const cols=days.filter((d,i)=>i<5||J.some(j=>(j.done||{})[d]));
+  const rows=J.map(j=>({name:j.client+(j.what?' · '+j.what:''),v:cols.map(d=>(j.done||{})[d]||0)})).map(r=>({...r,t:r.v.reduce((a,b)=>a+b,0)}));
+  const tot=cols.map((d,i)=>rows.reduce((a,r)=>a+r.v[i],0)),all=tot.reduce((a,b)=>a+b,0);
+  const notes=[];for(const d of cols)for(const j of J)if((j.notes||{})[d])notes.push(`${short(d)} · ${j.client} : ${j.notes[d]}`);
+  return{P,mon,cols,rows,tot,all,notes,H:weekHours(mon),sup:supTotal()};
+}
+const hfmt=m=>m?fmt(m):'';
+async function recapPdf(){
+  if(!window.jspdf){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')}
+  const T=weekTable(),{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),o={day:'numeric',month:'long'};
+  doc.setFillColor(17,17,17);doc.rect(0,0,297,24,'F');
+  try{const im=document.querySelector('.brand img'),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',10,3,50,50*im.naturalHeight/im.naturalWidth)}catch(e){}
+  doc.setTextColor(255,255,255);doc.setFontSize(16);doc.text(`Relevé d'heures : ${T.P.name}`,287,11,{align:'right'});
+  doc.setFontSize(11);doc.text(`Semaine du ${parse(T.mon).toLocaleDateString('fr-FR',o)} au ${parse(shift(T.mon,6)).toLocaleDateString('fr-FR',{...o,year:'numeric'})}`,287,18,{align:'right'});
+  const head=[['Client',...T.cols.map(d=>parse(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'}).replace(/^./,c=>c.toUpperCase())),'Total']];
+  const body=T.rows.map(r=>[r.name,...r.v.map(hfmt),fmt(r.t)]);
+  doc.autoTable({head,body,foot:[['Total du jour',...T.tot.map(m=>m?fmt(m):'—'),fmt(T.all)]],startY:32,theme:'grid',
+    styles:{fontSize:10,cellPadding:2.5,halign:'center',valign:'middle'},columnStyles:{0:{halign:'left',cellWidth:70}},
+    headStyles:{fillColor:[17,17,17],textColor:255},footStyles:{fillColor:[248,192,0],textColor:[17,17,17],fontStyle:'bold'}});
+  let y=doc.lastAutoTable.finalY+10;doc.setTextColor(17,17,17);doc.setFontSize(12);
+  const f0=m=>m?fmt(m):'0 h';for(const l of[`Total de la semaine : ${f0(T.all)}`,`Heures normales : ${f0(T.H.normal)} (base ${fmt(BASE())})`,`Heures supplémentaires : ${f0(T.H.sup)}`,`Compteur d'heures supplémentaires : ${f0(T.sup)}`]){doc.text(l,14,y);y+=7}
+  if(T.notes.length){y+=3;doc.setFontSize(11);doc.text('Commentaires',14,y);y+=6;doc.setFontSize(9.5);
+    for(const n of T.notes){const L=doc.splitTextToSize(n,268);if(y+L.length*5>200){doc.addPage();y=15}doc.text(L,14,y);y+=L.length*5}}
+  const name=`Heures ${T.P.name} semaine du ${T.mon}.pdf`.replace(/[\\/:*?"<>|]/g,'-');
+  return{blob:doc.output('blob'),name,T};
+}
+$('rpdf').onclick=async()=>{
+  const b=$('rpdf');b.disabled=true;b.textContent='Préparation du PDF…';
+  try{const{blob,name,T}=await recapPdf(),r=recapText(),to=settings.secretary||'';
+    const body=`Bonjour,\n\nVoici le relevé d'heures de ${T.P.name} pour la semaine (${fmt(T.all)} au total, dont ${fmt(T.H.sup)} d'heures supplémentaires).\n\nCordialement,\n${T.P.name}`;
+    if(AND&&AND.shareFile){const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});AND.shareFile(b64,name,r.subject,body,to)}
+    else{const file=new File([blob],name,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:r.subject,text:body})}
+      else{let ok=false;try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:name,data:blob});ok=true}}catch(e){}
+        if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+        toast('PDF téléchargé : joins-le au mail qui va s\'ouvrir');setTimeout(()=>{location.href=`mailto:${to.replace(/[^\w.@+-]/g,'')}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(body)}`},800)}}
+  }catch(e){if(e&&e.name!=='AbortError'){console.error(e);toast('Impossible de créer le PDF (connexion internet nécessaire)')}}
+  b.disabled=false;b.textContent='Envoyer les heures (PDF)';
+};
 $('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rtxt').textContent);toast('Récap copié')}catch(e){toast('Copie impossible ici')}};
 $('rshare').onclick=()=>{try{const r=recapText();AND.share(r.subject,r.text)}catch(e){toast('Partage impossible')}};
 const isMat=t=>/^(\d+([.,]\d+)? × )?(fourniture|mat[ée]riel|appareil|c[âa]ble|tableau|disjoncteur|radiateur|ballon|chauffe|climatiseur|unit[ée]|borne|panneau|onduleur|vmc|luminaire|spot|prise)/i.test(t);
@@ -714,7 +763,7 @@ function openJob(id){
   $('jh').textContent=j?'Modifier le client':'Nouveau client';
   const emp=role==='emp';
   $('jw').innerHTML=people().map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('jw').value=j?.who||person().id;
-  $('ji').value=j?.info||'';$('jx').checked=!!j?.closed;
+  $('ji').value=j?.info||'';$('jx').checked=!!j?.closed;$('jpin').checked=!!j?.pin;
   const O=j?.order||{};$('jord').checked=!!O.ordered;$('on').value=O.nom||'';$('ot').value=O.tel||'';$('oa').value=O.adr||'';$('or').value=O.ref||'';$('ol').value=(O.lines||[]).map(l=>l.t).join('\n');$('jimpst').textContent='';
   $('jorder').innerHTML=j&&O.lines&&O.lines.length?`<div class="log"><b>Commande${O.ref?' n° '+esc(O.ref):''} : ${O.lines.filter(l=>l.done).length}/${O.lines.length} cochées</b>${orderHTML(j,true)}</div>`:'';const ro=emp&&!!j;for(const i of['jc','jo','ji','js','jd','je','on','ot','oa','or','ol'])$(i).readOnly=ro;$('jdlg').classList.toggle('newjob',emp&&!j);
   if(emp)$('jh').textContent=j?.client||'Client';
@@ -742,7 +791,7 @@ $('jf').addEventListener('submit',e=>{
   e.preventDefault();if(role==='emp'&&jedit)return $('jdlg').close();
   const h=parseFloat(String($('js').value).replace(',','.')),c=$('jc').value.trim();if(!c||!(h>0))return;
   const old=jedit?jobs[jedit]:null;
-  const j={...(old||{id:uid(),created:Date.now(),done:{},skip:{}}),client:c,what:$('jo').value.trim(),sold:Math.round(h*60),start:$('jd').value||cur,due:$('je').value||'',info:$('ji').value.trim(),order:readOrder(old?.order),closed:$('jx').checked,closedOn:$('jx').checked?(old?.closedOn||cur):'',who:$('jw').value||old?.who||person().id};
+  const j={...(old||{id:uid(),created:Date.now(),done:{},skip:{}}),client:c,what:$('jo').value.trim(),sold:Math.round(h*60),start:$('jd').value||cur,due:$('je').value||'',info:$('ji').value.trim(),order:readOrder(old?.order),pin:$('jpin').checked,closed:$('jx').checked,closedOn:$('jx').checked?(old?.closedOn||cur):'',who:$('jw').value||old?.who||person().id};
   save('jobs',j);$('jdlg').close();
   const e2=JEND[j.id]||{};toast(e2.end?`${c} : ${fmt(j.sold-doneOf(j))} planifiées, fin prévue ${short(e2.end)}`:`${c} enregistré`);
 });
